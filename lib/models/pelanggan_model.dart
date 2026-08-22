@@ -37,7 +37,7 @@ class PelangganModel {
 
   factory PelangganModel.fromJson(Map<String, dynamic> json) {
     return PelangganModel(
-      id: json['id'],
+      id: json['id'] != null ? int.tryParse(json['id'].toString()) : null,
       nama: json['nama']?.toString() ?? '',
       noHp: json['no_hp']?.toString() ?? '',
       keterangan: json['keterangan']?.toString(),

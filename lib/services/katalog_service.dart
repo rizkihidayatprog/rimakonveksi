@@ -85,7 +85,7 @@ class KatalogService {
     }
   }
 
-  Future<KatalogModel> update(int id, KatalogModel k, {Uint8List? imageBytes, String? imageName, List<Uint8List>? galleryBytes, List<String>? galleryNames}) async {
+  Future<KatalogModel> update(int id, KatalogModel k, {Uint8List? imageBytes, String? imageName, List<Uint8List>? galleryBytes, List<String>? galleryNames, List<int>? deletedGalleryIds}) async {
     final token = await _auth.getToken();
     final request = http.MultipartRequest('POST', Uri.parse('${ApiConstants.katalog}/$id'));
     request.headers['Authorization'] = 'Bearer $token';
@@ -113,6 +113,12 @@ class KatalogService {
           filename: galleryNames[i],
           contentType: MediaType('image', ext == 'png' ? 'png' : 'jpeg'),
         ));
+      }
+    }
+
+    if (deletedGalleryIds != null && deletedGalleryIds.isNotEmpty) {
+      for (int i = 0; i < deletedGalleryIds.length; i++) {
+        request.fields['deleted_gallery[$i]'] = deletedGalleryIds[i].toString();
       }
     }
 

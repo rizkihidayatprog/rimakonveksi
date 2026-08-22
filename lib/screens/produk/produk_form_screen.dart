@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../models/produk_model.dart';
 import '../../services/produk_service.dart';
+import '../../constants/api_constants.dart';
 
 class ProdukFormScreen extends StatefulWidget {
   const ProdukFormScreen({super.key});
@@ -98,14 +99,23 @@ class _ProdukFormScreenState extends State<ProdukFormScreen> {
                   ),
                   child: _imageBytes != null
                       ? ClipRRect(borderRadius: BorderRadius.circular(28), child: Image.memory(_imageBytes!, fit: BoxFit.cover))
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.add_a_photo_rounded, size: 30, color: Color(0xFFF97316))),
-                            const SizedBox(height: 12),
-                            const Text('Foto Produk', style: TextStyle(color: Color(0xFF64748B), fontSize: 12, fontWeight: FontWeight.bold)),
-                          ],
-                        ),
+                      : (_existing?.gambar != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(28),
+                              child: Image.network(
+                                '${ApiConstants.baseUrl.replaceAll('/api', '')}/storage/${_existing!.gambar}',
+                                fit: BoxFit.cover,
+                                errorBuilder: (ctx, err, stack) => const Icon(Icons.broken_image, color: Colors.grey),
+                              ),
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(16)), child: const Icon(Icons.add_a_photo_rounded, size: 30, color: Color(0xFFF97316))),
+                                const SizedBox(height: 12),
+                                const Text('Foto Produk', style: TextStyle(color: Color(0xFF64748B), fontSize: 12, fontWeight: FontWeight.bold)),
+                              ],
+                            )),
                 ),
               ),
             ),

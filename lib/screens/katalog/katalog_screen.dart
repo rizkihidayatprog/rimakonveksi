@@ -194,6 +194,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
 
   void _showDetail(KatalogModel k) {
     final imgUrl = k.gambar != null ? '${ApiConstants.baseUrl}/storage/${k.gambar}' : null;
+    String activeUrl = imgUrl ?? '';
     
     showModalBottomSheet(
       context: context,
@@ -201,8 +202,6 @@ class _KatalogScreenState extends State<KatalogScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => StatefulBuilder(
         builder: (context, setModalState) {
-          String activeUrl = imgUrl ?? '';
-          
           return Container(
             height: MediaQuery.of(context).size.height * 0.85,
             decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
@@ -215,14 +214,55 @@ class _KatalogScreenState extends State<KatalogScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Main Photo Viewer
-                        Container(
-                          height: 350, 
-                          width: double.infinity, 
-                          decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(24)), 
-                          child: activeUrl.isNotEmpty 
-                            ? ClipRRect(borderRadius: BorderRadius.circular(24), child: Image.network(activeUrl, fit: BoxFit.cover)) 
-                            : const Icon(Icons.image_not_supported, size: 60)
+                        // Main Photo Viewer with Zoom/Fullscreen gesture
+                        Stack(
+                          children: [
+                            GestureDetector(
+                              onTap: () {
+                                if (activeUrl.isNotEmpty) {
+                                  Navigator.push(
+                                    context,
+                                    PageRouteBuilder(
+                                      opaque: false,
+                                      barrierColor: Colors.black,
+                                      pageBuilder: (_, __, ___) => FullScreenImageViewer(imageUrl: activeUrl),
+                                    ),
+                                  );
+                                }
+                              },
+                              child: Container(
+                                height: 350, 
+                                width: double.infinity, 
+                                decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(24)), 
+                                child: activeUrl.isNotEmpty 
+                                  ? ClipRRect(borderRadius: BorderRadius.circular(24), child: Hero(tag: activeUrl, child: Image.network(activeUrl, fit: BoxFit.cover))) 
+                                  : const Icon(Icons.image_not_supported, size: 60)
+                              ),
+                            ),
+                            if (activeUrl.isNotEmpty)
+                              Positioned(
+                                bottom: 12,
+                                right: 12,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withOpacity(0.6),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.zoom_in_rounded, color: Colors.white, size: 16),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'Perbesar',
+                                        style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                         
                         const SizedBox(height: 16),
@@ -238,9 +278,9 @@ class _KatalogScreenState extends State<KatalogScreen> {
                                 _buildThumbnail(imgUrl!, activeUrl == imgUrl, () => setModalState(() => activeUrl = imgUrl)),
                                 // Thumbnails Gallery
                                 ...k.gallery!.map((g) {
-                                  final gUrl = '${ApiConstants.baseUrl}/storage/$g';
+                                  final gUrl = '${ApiConstants.baseUrl}/storage/${g.gambar}';
                                   return _buildThumbnail(gUrl, activeUrl == gUrl, () => setModalState(() => activeUrl = gUrl));
-                                }).toList(),
+                                }),
                               ],
                             ),
                           ),
@@ -320,11 +360,21 @@ class _KatalogFormDialogState extends State<KatalogFormDialog> {
   // Gallery
   final List<Uint8List> _galleryBytes = [];
   final List<String> _galleryNames = [];
+  
+  // Existing Gallery (for Edit Mode)
+  List<KatalogGambar> _existingGallery = [];
+  final List<int> _deletedGalleryIds = [];
 
   @override
   void initState() {
     super.initState();
-    if (widget.existing != null) { _namaCtrl.text = widget.existing!.judul; _deskCtrl.text = widget.existing!.deskripsi ?? ''; }
+    if (widget.existing != null) { 
+      _namaCtrl.text = widget.existing!.judul; 
+      _deskCtrl.text = widget.existing!.deskripsi ?? ''; 
+      if (widget.existing!.gallery != null) {
+        _existingGallery = List<KatalogGambar>.from(widget.existing!.gallery!);
+      }
+    }
   }
 
   Future<void> _pickMain() async {
@@ -352,10 +402,11 @@ class _KatalogFormDialogState extends State<KatalogFormDialog> {
     setState(() => _loading = true);
     try {
       final k = KatalogModel(judul: _namaCtrl.text, deskripsi: _deskCtrl.text);
-      if (widget.existing != null) 
-        await _service.update(widget.existing!.id!, k, imageBytes: _imageBytes, imageName: _imageName, galleryBytes: _galleryBytes, galleryNames: _galleryNames);
-      else 
+      if (widget.existing != null) {
+        await _service.update(widget.existing!.id!, k, imageBytes: _imageBytes, imageName: _imageName, galleryBytes: _galleryBytes, galleryNames: _galleryNames, deletedGalleryIds: _deletedGalleryIds);
+      } else {
         await _service.create(k, imageBytes: _imageBytes, imageName: _imageName, galleryBytes: _galleryBytes, galleryNames: _galleryNames);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
@@ -380,7 +431,17 @@ class _KatalogFormDialogState extends State<KatalogFormDialog> {
               const SizedBox(height: 8),
               GestureDetector(
                 onTap: _pickMain,
-                child: Container(width: double.infinity, height: 160, decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE2E8F0))), child: _imageBytes != null ? ClipRRect(borderRadius: BorderRadius.circular(20), child: Image.memory(_imageBytes!, fit: BoxFit.cover)) : const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add_a_photo_rounded, color: Color(0xFFF97316)), SizedBox(height: 8), Text('Tambah Foto Utama', style: TextStyle(fontSize: 10))])),
+                child: Container(
+                  width: double.infinity, 
+                  height: 160, 
+                  decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE2E8F0))), 
+                  child: _imageBytes != null 
+                      ? ClipRRect(borderRadius: BorderRadius.circular(20), child: Image.memory(_imageBytes!, fit: BoxFit.cover)) 
+                      : (widget.existing?.gambar != null 
+                          ? ClipRRect(borderRadius: BorderRadius.circular(20), child: Image.network('${ApiConstants.baseUrl}/storage/${widget.existing!.gambar}', fit: BoxFit.cover))
+                          : const Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add_a_photo_rounded, color: Color(0xFFF97316)), SizedBox(height: 8), Text('Tambah Foto Utama', style: TextStyle(fontSize: 10))])
+                        )
+                ),
               ),
               const SizedBox(height: 24),
               const Text('Foto Galeri Tambahan', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.grey)),
@@ -393,11 +454,67 @@ class _KatalogFormDialogState extends State<KatalogFormDialog> {
                       onTap: _pickGallery,
                       child: Container(width: 80, height: 80, decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFFFEDD5))), child: const Icon(Icons.add_to_photos_rounded, color: Color(0xFFF97316), size: 20)),
                     ),
+                    // Existing Gallery Images
+                    ..._existingGallery.map((g) => Container(
+                      margin: const EdgeInsets.only(left: 8),
+                      width: 80, height: 80, 
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16), 
+                              child: Image.network('${ApiConstants.baseUrl}/storage/${g.gambar}', fit: BoxFit.cover),
+                            ),
+                          ),
+                          Positioned(
+                            top: 4, right: 4,
+                            child: GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _deletedGalleryIds.add(g.id);
+                                  _existingGallery.remove(g);
+                                });
+                              },
+                              child: Container(
+                                decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
+                                padding: const EdgeInsets.all(4),
+                                child: const Icon(Icons.close_rounded, color: Colors.white, size: 12),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )),
+                    // New Gallery Images
                     ...List.generate(_galleryBytes.length, (i) => Container(
                       margin: const EdgeInsets.only(left: 8),
                       width: 80, height: 80, 
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE2E8F0))),
-                      child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.memory(_galleryBytes[i], fit: BoxFit.cover)),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(16), 
+                              child: Image.memory(_galleryBytes[i], fit: BoxFit.cover),
+                            ),
+                          ),
+                          Positioned(
+                            top: 4, right: 4,
+                            child: GestureDetector(
+                              onTap: () {
+                                setState(() {
+                                  _galleryBytes.removeAt(i);
+                                  _galleryNames.removeAt(i);
+                                });
+                              },
+                              child: Container(
+                                decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                                padding: const EdgeInsets.all(4),
+                                child: const Icon(Icons.close_rounded, color: Colors.white, size: 12),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     )),
                   ],
                 ),
@@ -411,6 +528,71 @@ class _KatalogFormDialogState extends State<KatalogFormDialog> {
         ),
       ),
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')), ElevatedButton(onPressed: _loading ? null : _save, child: _loading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('SIMPAN'))],
+    );
+  }
+}
+
+class FullScreenImageViewer extends StatelessWidget {
+  final String imageUrl;
+  const FullScreenImageViewer({super.key, required this.imageUrl});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 4.0,
+              child: Center(
+                child: Hero(
+                  tag: imageUrl,
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return const Center(
+                        child: CircularProgressIndicator(color: Colors.white),
+                      );
+                    },
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.broken_image_rounded, color: Colors.white70, size: 64),
+                          SizedBox(height: 16),
+                          Text(
+                            'Gagal memuat gambar',
+                            style: TextStyle(color: Colors.white70),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 16,
+            right: 16,
+            child: GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.5),
+                  shape: BoxShape.circle,
+                ),
+                padding: const EdgeInsets.all(8),
+                child: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

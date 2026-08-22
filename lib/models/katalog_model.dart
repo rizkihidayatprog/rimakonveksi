@@ -1,10 +1,24 @@
+class KatalogGambar {
+  final int id;
+  final String gambar;
+
+  KatalogGambar({required this.id, required this.gambar});
+
+  factory KatalogGambar.fromJson(Map<String, dynamic> json) {
+    return KatalogGambar(
+      id: json['id'] is int ? json['id'] : int.parse(json['id'].toString()),
+      gambar: json['gambar'] ?? '',
+    );
+  }
+}
+
 class KatalogModel {
   final int? id;
   final String judul;
   final String? deskripsi;
   final String? gambar;
   final String? createdAt;
-  final List<String>? gallery;
+  final List<KatalogGambar>? gallery;
 
   KatalogModel({
     this.id,
@@ -16,12 +30,12 @@ class KatalogModel {
   });
 
   factory KatalogModel.fromJson(Map<String, dynamic> json) {
-    List<String>? gal;
+    List<KatalogGambar>? gal;
     if (json['gambars'] != null) {
-      gal = (json['gambars'] as List).map((e) => e['gambar'].toString()).toList();
+      gal = (json['gambars'] as List).map((e) => KatalogGambar.fromJson(e)).toList();
     }
     return KatalogModel(
-      id: json['id'],
+      id: json['id'] != null ? int.tryParse(json['id'].toString()) : null,
       judul: json['judul'] ?? '',
       deskripsi: json['deskripsi'],
       gambar: json['gambar'],

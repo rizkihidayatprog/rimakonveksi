@@ -17,7 +17,7 @@ class ProdukModel {
 
   factory ProdukModel.fromJson(Map<String, dynamic> json) {
     return ProdukModel(
-      id: json['id'],
+      id: json['id'] != null ? int.tryParse(json['id'].toString()) : null,
       namaProduk: json['nama_produk'] ?? '',
       jenisProduk: json['jenis_produk'] ?? '',
       stok: int.tryParse(json['stok'].toString()) ?? 0,

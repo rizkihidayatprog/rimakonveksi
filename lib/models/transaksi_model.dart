@@ -30,10 +30,10 @@ class TransaksiModel {
 
   factory TransaksiModel.fromJson(Map<String, dynamic> json) {
     return TransaksiModel(
-      id: json['id'],
-      pelangganId: json['pelanggan_id'] ?? 0,
-      produkId: json['produk_id'] ?? 0,
-      jumlah: int.tryParse(json['jumlah'].toString()) ?? 0,
+      id: json['id'] != null ? int.tryParse(json['id'].toString()) : null,
+      pelangganId: json['pelanggan_id'] != null ? (int.tryParse(json['pelanggan_id'].toString()) ?? 0) : 0,
+      produkId: json['produk_id'] != null ? (int.tryParse(json['produk_id'].toString()) ?? 0) : 0,
+      jumlah: json['jumlah'] != null ? (int.tryParse(json['jumlah'].toString()) ?? 0) : 0,
       totalHarga: json['total_harga'] != null ? double.tryParse(json['total_harga'].toString()) : null,
       status: json['status'] ?? 'Pesanan Dibuat',
       tanggal: json['tanggal'] ?? json['created_at'],

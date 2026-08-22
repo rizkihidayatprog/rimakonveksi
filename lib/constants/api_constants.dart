@@ -1,5 +1,6 @@
 class ApiConstants {
-  static const String baseUrl = 'http://192.168.0.105:8000/api';
+  static const String baseUrl = 'https://rimakonveksi.tixluaa.com/api';
+
 
   // Auth
   static const String login = '$baseUrl/login';
