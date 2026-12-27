@@ -82,7 +82,19 @@
         .status-msg { background: #fffcf0; border: 1px solid #fef3c7; padding: 1.25rem; border-radius: 20px; display: flex; gap: 12px; margin-top: 2rem; }
         .status-msg p { font-size: 0.95rem; font-weight: 600; color: #92400e; }
 
-        .price-tag { background: #f0fdf4; border: 1px solid #dcfce7; padding: 1.5rem; border-radius: 20px; display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; }
+        .price-tag { background: #f0fdf4; border: 1px solid #dcfce7; padding: 1.5rem; border-radius: 20px; display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+        .pay-badge { display: inline-block; padding: 0.35rem 0.75rem; border-radius: 10px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; }
+        .pay-lunas { background: #dcfce7; color: #166534; }
+        .pay-wait { background: #fef3c7; color: #92400e; }
+        .pay-reject { background: #fee2e2; color: #991b1b; }
+        .pay-unpaid { background: #e2e8f0; color: #475569; }
+        .qris-btn { margin-top: 1rem; width: 100%; background: #1e293b; color: #fff; border: none; padding: 0.9rem 1.25rem; border-radius: 14px; font-weight: 800; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        .qris-btn:hover { background: var(--brand); }
+        .alert-ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 1rem 1.25rem; border-radius: 16px; font-weight: 700; font-size: 0.9rem; }
+        .alert-err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 1rem 1.25rem; border-radius: 16px; font-weight: 700; font-size: 0.9rem; }
+        .qris-overlay { position: fixed; inset: 0; background: rgba(15,23,42,0.6); display: none; align-items: center; justify-content: center; padding: 1rem; z-index: 999; }
+        .qris-overlay.open { display: flex; }
+        .qris-dialog { background: #fff; border-radius: 24px; max-width: 440px; width: 100%; padding: 1.5rem; max-height: 92vh; overflow-y: auto; }
 
         @media (max-width: 900px) {
             .dashboard { grid-template-columns: 1fr; }
@@ -122,6 +134,12 @@
 
         <!-- Main Content -->
         <main class="main-content">
+            @if (session('success'))
+                <div class="alert-ok">{{ session('success') }}</div>
+            @endif
+            @if ($errors->any())
+                <div class="alert-err">{{ $errors->first() }}</div>
+            @endif
             
             <!-- Measurements Section -->
             <section class="section-card">
@@ -193,9 +211,52 @@
                         </div>
 
                         <div class="price-tag">
-                            <span style="font-weight: 700; color: var(--secondary); font-size: 0.9rem;">TOTAL PEMBAYARAN</span>
+                            <div>
+                                <span style="font-weight: 700; color: var(--secondary); font-size: 0.85rem; display: block;">TOTAL PEMBAYARAN</span>
+                                @php
+                                    $pCls = match ($t->status_pembayaran) {
+                                        'Lunas' => 'pay-lunas',
+                                        'Menunggu Verifikasi' => 'pay-wait',
+                                        'Ditolak' => 'pay-reject',
+                                        default => 'pay-unpaid',
+                                    };
+                                @endphp
+                                <span class="pay-badge {{ $pCls }}" style="margin-top: 6px;">
+                                    {{ $t->status_pembayaran }}{{ $t->metode_pembayaran ? ' • ' . $t->metode_pembayaran : '' }}
+                                </span>
+                            </div>
                             <span style="font-weight: 900; font-size: 1.4rem; color: var(--success);">{{ $t->total_harga }}</span>
                         </div>
+
+                        @if ($t->status_pembayaran === 'Ditolak' && $t->catatan_pembayaran)
+                            <div class="alert-err" style="margin-top: 1rem; font-size: 0.8rem;">
+                                Alasan penolakan: {{ $t->catatan_pembayaran }}
+                            </div>
+                        @endif
+
+                        @if ($t->total_harga_raw > 0 && in_array($t->status_pembayaran, ['Belum Bayar', 'Ditolak']))
+                            @if (!empty($aulaaEnabled))
+                                <form action="{{ route('cek-pesanan.bayar-aulaa', ['pelangganId' => $p->id, 'transaksiId' => $t->id]) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="qris-btn" style="background: var(--brand);">
+                                        <i data-lucide="qr-code"></i> Bayar QRIS Otomatis (Aulaa)
+                                    </button>
+                                </form>
+                            @endif
+                            <button type="button" class="qris-btn"
+                                onclick="openQrisModal({{ $t->id }}, '{{ $t->total_harga }}', '{{ route('cek-pesanan.bayar-qris', ['pelangganId' => $p->id, 'transaksiId' => $t->id]) }}')">
+                                <i data-lucide="qr-code"></i> {{ $t->status_pembayaran === 'Ditolak' ? 'Kirim Ulang Bukti QRIS' : (!empty($aulaaEnabled) ? 'Unggah Bukti Manual' : 'Bayar via QRIS') }}
+                            </button>
+                        @elseif ($t->status_pembayaran === 'Menunggu Verifikasi')
+                            <div class="status-msg" style="margin-top: 1rem;">
+                                <i data-lucide="clock" style="color: #92400e;"></i>
+                                <p>Bukti pembayaran QRIS terkirim dan sedang diverifikasi Admin.
+                                    @if ($t->bukti_pembayaran)
+                                        <a href="{{ asset('storage/' . $t->bukti_pembayaran) }}" target="_blank" style="color: var(--brand); text-decoration: underline;">Lihat Bukti</a>
+                                    @endif
+                                </p>
+                            </div>
+                        @endif
                     </div>
                     @endforeach
                 </div>
@@ -204,8 +265,52 @@
         </main>
     </div>
 
+    <div id="qrisOverlay" class="qris-overlay">
+        <div class="qris-dialog">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                <div>
+                    <span style="font-size:0.7rem; font-weight:800; color:var(--brand); text-transform:uppercase;">Pembayaran Digital</span>
+                    <h3 style="font-size:1.15rem; font-weight:800;">Bayar dengan QRIS</h3>
+                </div>
+                <button type="button" onclick="closeQrisModal()" style="border:none; background:#f1f5f9; width:34px; height:34px; border-radius:50%; font-weight:800; cursor:pointer;">&times;</button>
+            </div>
+            <div style="background:#f8fafc; border:1px solid var(--border); border-radius:16px; padding:1rem; text-align:center; margin-bottom:1rem;">
+                <div style="font-size:0.8rem; color:var(--secondary);">Transaksi <strong id="qrisOrderLabel">#-</strong></div>
+                <div id="qrisAmountLabel" style="font-size:1.5rem; font-weight:900; color:var(--brand); margin:4px 0 12px;">Rp 0</div>
+                <img src="{{ $qrisUrl }}" alt="QRIS Rima Konveksi" style="width:210px; max-width:100%; border-radius:14px; border:1px solid var(--border); background:#fff; padding:8px;">
+                <p style="font-size:0.75rem; color:var(--secondary); margin-top:10px; line-height:1.5;">
+                    Scan menggunakan GoPay, OVO, DANA, ShopeePay, atau Mobile Banking sesuai nominal tagihan, lalu unggah bukti transfer di bawah ini.
+                </p>
+            </div>
+            <form id="qrisForm" method="POST" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:0.85rem;">
+                @csrf
+                <div>
+                    <label style="font-size:0.75rem; font-weight:800; color:var(--secondary); display:block; margin-bottom:4px;">BUKTI TRANSFER (JPG/PNG/WEBP)</label>
+                    <input type="file" name="bukti_pembayaran" accept="image/*" required style="width:100%; padding:0.5rem; border:1px solid var(--border); border-radius:10px; font-size:0.8rem;">
+                </div>
+                <div>
+                    <label style="font-size:0.75rem; font-weight:800; color:var(--secondary); display:block; margin-bottom:4px;">CATATAN (OPSIONAL)</label>
+                    <input type="text" name="catatan_pembayaran" maxlength="255" placeholder="Contoh: Transfer via GoPay a.n. Siti" style="width:100%; padding:0.65rem 0.75rem; border:1px solid var(--border); border-radius:10px; font-size:0.85rem;">
+                </div>
+                <div style="display:flex; gap:0.5rem;">
+                    <button type="button" onclick="closeQrisModal()" style="flex:1; padding:0.75rem; border-radius:12px; border:1px solid var(--border); background:#fff; font-weight:700; cursor:pointer;">Batal</button>
+                    <button type="submit" style="flex:1; padding:0.75rem; border-radius:12px; border:none; background:var(--brand); color:#fff; font-weight:800; cursor:pointer;">Kirim Bukti QRIS</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
         lucide.createIcons();
+        function openQrisModal(id, amount, url) {
+            document.getElementById('qrisOrderLabel').textContent = '#' + id;
+            document.getElementById('qrisAmountLabel').textContent = amount;
+            document.getElementById('qrisForm').action = url;
+            document.getElementById('qrisOverlay').classList.add('open');
+        }
+        function closeQrisModal() {
+            document.getElementById('qrisOverlay').classList.remove('open');
+        }
     </script>
 </body>
 </html>

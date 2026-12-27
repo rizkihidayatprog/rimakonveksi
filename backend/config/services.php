@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'aulaa' => [
+        'api_url' => env('AULAA_API_URL', 'https://api.aulaa.co/v1'),
+        'api_key' => env('AULAA_API_KEY'),
+        'project_id' => env('AULAA_PROJECT_ID'),
+        'webhook_secret' => env('AULAA_WEBHOOK_SECRET'),
+    ],
+
 ];

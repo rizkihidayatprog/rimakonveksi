@@ -17,8 +17,13 @@
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path></svg>
                 Katalog Model
             </a>
-            <span class="text-slate-200">|</span>
-            <span class="text-orange-600 font-extrabold tracking-tighter">RIMA KONVEKSI</span>
+            <div class="flex items-center gap-4">
+                <a href="{{ route('download-aplikasi.index') }}" class="text-xs font-bold text-slate-600 hover:text-orange-600">Download Aplikasi</a>
+                <a href="{{ auth()->check() && auth()->user()->role === 'klien' ? route('pemesanan.index') : route('login') }}" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition">
+                    {{ auth()->check() && auth()->user()->role === 'klien' ? 'Pemesanan Saya' : 'Pesan Online' }}
+                </a>
+                <span class="text-orange-600 font-extrabold tracking-tighter">RIMA KONVEKSI</span>
+            </div>
         </div>
     </nav>
 
@@ -56,9 +61,12 @@
                         <p>{{ $item->deskripsi ?? 'Koleksi model pakaian eksklusif Rima Konveksi. Jahitan rapi, bahan premium, dan desain yang selalu mengikuti tren terkini.' }}</p>
                     </div>
 
-                    <div class="pt-8 border-t border-slate-100">
-                        <p class="text-sm font-bold text-slate-400 mb-6 uppercase tracking-widest">Pesan Model Ini?</p>
-                        <a href="https://wa.me/628123456789?text=Halo%20Rima%20Konveksi,%20saya%20tertarik%20dengan%20model%3A%20{{ urlencode($item->judul) }}" target="_blank" class="flex items-center justify-center gap-3 w-full bg-slate-900 text-white rounded-3xl py-5 font-bold hover:bg-orange-600 transition-all group scale-100 hover:scale-[1.02] shadow-xl shadow-slate-200 hover:shadow-orange-200">
+                    <div class="pt-8 border-t border-slate-100 space-y-3">
+                        <p class="text-sm font-bold text-slate-400 mb-4 uppercase tracking-widest">Pesan Model Ini?</p>
+                        <a href="{{ auth()->check() && auth()->user()->role === 'klien' ? route('pemesanan.index') : route('login') }}" class="flex items-center justify-center gap-3 w-full bg-orange-500 text-white rounded-3xl py-5 font-extrabold hover:bg-orange-600 transition-all shadow-xl shadow-orange-200">
+                            PESAN SEKARANG DI WEBSITE
+                        </a>
+                        <a href="https://wa.me/628123456789?text=Halo%20Rima%20Konveksi,%20saya%20tertarik%20dengan%20model%3A%20{{ urlencode($item->judul) }}" target="_blank" class="flex items-center justify-center gap-3 w-full bg-slate-900 text-white rounded-3xl py-5 font-bold hover:bg-slate-800 transition-all">
                             <svg class="w-6 h-6 border-2 border-white rounded-full p-1" fill="white" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.246 2.248 3.484 5.232 3.484 8.412-.003 6.557-5.338 11.892-11.893 11.892-1.997-.001-3.951-.5-5.688-1.448l-6.309 1.656zm6.29-4.143c1.559.924 3.476 1.488 5.598 1.49 5.485 0 9.946-4.461 9.948-9.948.001-2.656-1.033-5.155-2.908-7.03s-4.375-2.912-7.033-2.913c-5.485 0-9.946 4.461-9.948 9.948-.001 1.956.574 3.86 1.662 5.474l-.998 3.646 3.731-.979zm11.354-6.401c-.272-.136-1.606-.791-1.854-.881-.248-.091-.43-.136-.61.136-.181.272-.701.881-.859 1.066-.158.185-.316.208-.588.072-.272-.136-1.15-.423-2.19-1.352-.809-.722-1.356-1.613-1.515-1.886-.158-.272-.017-.419.119-.554.122-.122.272-.318.408-.477.136-.159.181-.272.272-.454.091-.181.045-.341-.023-.477-.068-.136-.61-1.477-.837-2.022-.222-.531-.444-.458-.61-.466-.157-.008-.337-.01-.518-.01-.181 0-.476.068-.725.341-.249.272-.952.931-.952 2.272 0 1.341.975 2.636 1.111 2.818.136.182 1.92 2.932 4.652 4.113.65.28 1.157.447 1.554.573.654.208 1.25.179 1.721.109.525-.078 1.606-.657 1.834-1.293.228-.636.228-1.181.16-1.293-.069-.113-.25-.181-.522-.317z"/></svg>
                             TANYA KONSULTASI MODEL
                         </a>

@@ -6,10 +6,18 @@ use App\Http\Controllers\Api\PelangganController;
 use App\Http\Controllers\Api\ProdukController;
 use App\Http\Controllers\Api\TransaksiController;
 use App\Http\Controllers\Api\KatalogController;
+use App\Http\Controllers\Api\AppointmentController;
+use App\Http\Controllers\Api\PenugasanController;
+use App\Http\Controllers\Api\AulaaWebhookController;
 
 // Public routes
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login',    [AuthController::class, 'login']);
+Route::get('/webhooks/aulaa', fn () => response()->json([
+    'status' => 'ok',
+    'message' => 'Aulaa webhook endpoint aktif. Gunakan metode POST dengan header X-Webhook-Signature.',
+]));
+Route::post('/webhooks/aulaa', [AulaaWebhookController::class, 'handle']);
 
 // Proxy Storage for CORS (Flutter Web)
 Route::get('/storage/{disk}/{file}', function ($disk, $file) {
@@ -48,14 +56,35 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/produk/{id}', [ProdukController::class, 'destroy']);
     });
 
-    // Transaksi
-    Route::get('/transaksi',      [TransaksiController::class, 'index']);
+    // Transaksi (klien bisa buat pesanan sendiri; admin/karyawan melihat semua)
+    Route::get('/transaksi',                [TransaksiController::class, 'index']);
+    Route::post('/transaksi',               [TransaksiController::class, 'store']);
+    Route::post('/transaksi/{id}/bayar-qris', [TransaksiController::class, 'bayarQris']);
+    Route::post('/transaksi/{id}/bayar-aulaa', [AulaaWebhookController::class, 'createPayment']);
+    Route::get('/transaksi/{id}/cek-aulaa', [AulaaWebhookController::class, 'checkStatus']);
+    Route::get('/qris',                     [TransaksiController::class, 'getQris']);
     Route::middleware('admin')->group(function () {
         Route::get('/transaksi/export-pdf', [TransaksiController::class, 'exportPdf']);
-        Route::post('/transaksi',     [TransaksiController::class, 'store']);
-        Route::put('/transaksi/{id}', [TransaksiController::class, 'update']);
-        Route::delete('/transaksi/{id}', [TransaksiController::class, 'destroy']);
+        Route::put('/transaksi/{id}',       [TransaksiController::class, 'update']);
+        Route::put('/transaksi/{id}/verifikasi-pembayaran', [TransaksiController::class, 'verifikasiPembayaran']);
+        Route::delete('/transaksi/{id}',    [TransaksiController::class, 'destroy']);
+        Route::post('/qris',                [TransaksiController::class, 'uploadQris']);
     });
+
+    // Penugasan Karyawan (admin assign & pantau; karyawan lihat & update progres tugasnya)
+    Route::get('/penugasan',         [PenugasanController::class, 'index']);
+    Route::put('/penugasan/{id}',    [PenugasanController::class, 'update']);
+    Route::middleware('admin')->group(function () {
+        Route::get('/karyawan',         [PenugasanController::class, 'karyawanList']);
+        Route::post('/penugasan',       [PenugasanController::class, 'store']);
+        Route::delete('/penugasan/{id}', [PenugasanController::class, 'destroy']);
+    });
+
+    // Appointment (karyawan & admin)
+    Route::get('/appointments',         [AppointmentController::class, 'index']);
+    Route::post('/appointments',        [AppointmentController::class, 'store']);
+    Route::put('/appointments/{id}',    [AppointmentController::class, 'update']);
+    Route::delete('/appointments/{id}', [AppointmentController::class, 'destroy']);
 
     // Katalog
     Route::get('/katalog',         [KatalogController::class, 'index']);

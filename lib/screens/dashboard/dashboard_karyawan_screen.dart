@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/auth_service.dart';
-import '../../services/transaksi_service.dart';
+import '../../services/penugasan_service.dart';
+import '../../models/penugasan_model.dart';
 import '../../models/transaksi_model.dart';
 import '../../models/pelanggan_model.dart';
 import '../../constants/api_constants.dart';
@@ -15,8 +16,8 @@ class DashboardKaryawanScreen extends StatefulWidget {
 
 class _DashboardKaryawanScreenState extends State<DashboardKaryawanScreen> {
   String _nama = '';
-  final _ts = TransaksiService();
-  List<TransaksiModel> _runningOrders = [];
+  final _penugasanService = PenugasanService();
+  List<PenugasanModel> _myTasks = [];
   bool _loadingOrders = true;
 
   @override
@@ -30,19 +31,36 @@ class _DashboardKaryawanScreenState extends State<DashboardKaryawanScreen> {
     try {
       final nama = await AuthService().getNama();
       setState(() => _nama = nama ?? '');
-      
-      final res = await _ts.getPaginated(page: 1, status: ['Pesanan Dibuat', 'Diproses']);
-      final List data = res['data'];
-      
+
+      final res = await _penugasanService.getPaginated(page: 1, status: ['Ditugaskan', 'Dikerjakan']);
+      final List data = res['data'] ?? [];
+
       if (mounted) {
         setState(() {
-          _runningOrders = data.map((e) => TransaksiModel.fromJson(e)).toList();
+          _myTasks = data.map((e) => PenugasanModel.fromJson(e)).toList();
         });
       }
     } catch (e) {
       debugPrint('Error load data home: $e');
     } finally {
       if (mounted) setState(() => _loadingOrders = false);
+    }
+  }
+
+  Future<void> _advanceTask(PenugasanModel task) async {
+    final nextStatus = task.status == 'Ditugaskan' ? 'Dikerjakan' : 'Selesai';
+    try {
+      await _penugasanService.update(task.id!, {'status': nextStatus});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Tugas "${task.jenisTugas}" ditandai $nextStatus')),
+        );
+        _loadData();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+      }
     }
   }
 
@@ -220,44 +238,195 @@ class _DashboardKaryawanScreenState extends State<DashboardKaryawanScreen> {
                   Expanded(child: _menuCard(context, Icons.photo_library_rounded, 'KATALOG', '/katalog', const Color(0xFF1E293B))),
                 ],
               ),
+              const SizedBox(height: 16),
+              InkWell(
+                onTap: () => Navigator.pushNamed(context, '/appointment'),
+                borderRadius: BorderRadius.circular(24),
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F766E),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0F766E).withOpacity(0.28),
+                        blurRadius: 15,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.event_note_rounded, color: Colors.white, size: 28),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'JADWAL APPOINTMENT',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                                color: Colors.white,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Kelola jadwal temu, ukur baju & fitting pelanggan',
+                              style: TextStyle(color: Colors.white70, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 16),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              InkWell(
+                onTap: () => Navigator.pushNamed(context, '/penugasan').then((_) => _loadData()),
+                borderRadius: BorderRadius.circular(24),
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4338CA),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF4338CA).withOpacity(0.28),
+                        blurRadius: 15,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Icon(Icons.assignment_turned_in_rounded, color: Colors.white, size: 28),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'TUGAS PRODUKSI SAYA',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                                color: Colors.white,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${_myTasks.length} pekerjaan aktif • Lihat riwayat & update progres',
+                              style: const TextStyle(color: Colors.white70, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 16),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 40),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('PESANAN MASUK', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 12, color: const Color(0xFF94A3B8), letterSpacing: 1)),
-                  if (!_loadingOrders && _runningOrders.isNotEmpty)
-                    Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFF97316), borderRadius: BorderRadius.circular(6)), child: Text('${_runningOrders.length} AKTIF', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
+                  Text('TUGAS DITETAPKAN KE SAYA', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 12, color: const Color(0xFF94A3B8), letterSpacing: 1)),
+                  if (!_loadingOrders && _myTasks.isNotEmpty)
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: const Color(0xFFF97316), borderRadius: BorderRadius.circular(6)), child: Text('${_myTasks.length} AKTIF', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
                 ],
               ),
               const SizedBox(height: 16),
               if (_loadingOrders)
                 const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator()))
-              else if (_runningOrders.isEmpty)
+              else if (_myTasks.isEmpty)
                 _emptyState()
               else
                 ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _runningOrders.length,
+                  itemCount: _myTasks.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
-                    final t = _runningOrders[index];
+                    final task = _myTasks[index];
+                    final t = task.transaksi;
+                    final isWorking = task.status == 'Dikerjakan';
                     return Container(
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFE2E8F0))),
-                      child: ListTile(
-                        onTap: () => _showOrderDetail(t),
-                        contentPadding: const EdgeInsets.all(16),
-                        leading: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
-                          child: const Icon(Icons.cut_rounded, color: Color(0xFFF97316)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ListTile(
+                              onTap: t != null ? () => _showOrderDetail(t) : null,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
+                                child: const Icon(Icons.cut_rounded, color: Color(0xFFF97316)),
+                              ),
+                              title: Text('${task.jenisTugas} • ${t?.namaProduk ?? "Pesanan #${task.transaksiId}"}', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 14)),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 4.0),
+                                child: Text(
+                                  'Pelanggan: ${t?.namaPelanggan ?? "-"} • ${t?.jumlah ?? 0} Pcs${task.deadline != null ? " • DL ${task.deadline}" : ""}',
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                ),
+                              ),
+                              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFFCBD5E1)),
+                            ),
+                            if (task.catatan != null && task.catatan!.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text('Catatan: ${task.catatan}', style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Color(0xFF9A3412))),
+                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: isWorking ? const Color(0xFFFFF7ED) : const Color(0xFFEFF6FF),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    task.status.toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w900,
+                                      color: isWorking ? const Color(0xFFF97316) : const Color(0xFF3B82F6),
+                                    ),
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () => _advanceTask(task),
+                                  icon: Icon(isWorking ? Icons.check_circle_rounded : Icons.play_arrow_rounded, size: 18),
+                                  label: Text(isWorking ? 'Tandai Selesai' : 'Mulai Kerjakan'),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                        title: Text(t.namaProduk ?? 'Pesanan Khusus', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800, fontSize: 15)),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 4.0),
-                          child: Text('Pelanggan: ${t.namaPelanggan ?? "-"} • ${t.jumlah} Pcs', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-                        ),
-                        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFFCBD5E1)),
                       ),
                     );
                   },

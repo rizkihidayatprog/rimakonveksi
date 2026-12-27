@@ -18,9 +18,15 @@
             <a href="{{ route('cek-pesanan') }}" class="flex items-center gap-2">
                 <span class="text-2xl font-extrabold text-orange-600 tracking-tighter">RIMA KONVEKSI</span>
             </a>
-            <div class="flex gap-4">
+            <div class="flex items-center gap-4">
                 <a href="{{ route('cek-pesanan') }}" class="text-sm font-semibold text-slate-600 hover:text-orange-600">Lacak Pesanan</a>
                 <a href="{{ route('katalog.index') }}" class="text-sm font-bold text-orange-600">Katalog</a>
+                <a href="{{ route('download-aplikasi.index') }}" class="text-sm font-semibold text-slate-600 hover:text-orange-600">Download Aplikasi</a>
+                @if(auth()->check() && auth()->user()->role === 'klien')
+                    <a href="{{ route('pemesanan.index') }}" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition">Pemesanan Saya</a>
+                @else
+                    <a href="{{ route('login') }}" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition">Masuk Pelanggan</a>
+                @endif
             </div>
         </div>
     </nav>

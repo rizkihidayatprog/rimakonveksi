@@ -53,6 +53,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
 
 # Node & Laravel
 /node_modules
@@ -61,5 +62,8 @@ app.*.map.json
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/app/public/apk/
+/backend/storage/app/public/apk/
+/backend/certs/
 /vendor
 

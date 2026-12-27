@@ -60,6 +60,7 @@
                 <th>Produk</th>
                 <th class="text-center">Jumlah</th>
                 <th class="text-center">Status</th>
+                <th class="text-center">Pembayaran</th>
                 <th class="text-right">Total Harga</th>
             </tr>
         </thead>
@@ -70,21 +71,22 @@
                 <tr>
                     <td class="text-center">{{ $index + 1 }}</td>
                     <td>{{ \Carbon\Carbon::parse($item->tanggal ?? $item->created_at)->format('d-m-Y H:i') }}</td>
-                    <td>{{ $item->pelanggan->nama ?? '-' }}</td>
+                    <td>{{ $item->pelanggan->nama ?? $item->user->nama ?? '-' }}</td>
                     <td>{{ $item->produk->nama_produk ?? '-' }}</td>
                     <td class="text-center">{{ $item->jumlah }}</td>
                     <td class="text-center">{{ $item->status }}</td>
+                    <td class="text-center">{{ $item->status_pembayaran ?? 'Belum Bayar' }}{{ $item->metode_pembayaran ? ' (' . $item->metode_pembayaran . ')' : '' }}</td>
                     <td class="text-right">Rp {{ number_format($item->total_harga ?? 0, 0, ',', '.') }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="text-center">Tidak ada transaksi pada bulan ini.</td>
+                    <td colspan="8" class="text-center">Tidak ada transaksi pada bulan ini.</td>
                 </tr>
             @endforelse
         </tbody>
         <tfoot>
             <tr class="total-row">
-                <td colspan="6" class="text-right">Total Pendapatan:</td>
+                <td colspan="7" class="text-right">Total Pendapatan:</td>
                 <td class="text-right">Rp {{ number_format($grandTotal, 0, ',', '.') }}</td>
             </tr>
         </tfoot>

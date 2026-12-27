@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Api\AulaaWebhookController;
 use App\Models\Katalog;
 use App\Models\Pelanggan;
 use App\Models\Transaksi;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class CekPesananController extends Controller
 {
@@ -50,6 +52,19 @@ class CekPesananController extends Controller
             return redirect()->route('cek-pesanan')->with('error', 'Silakan verifikasi nomor HP Anda terlebih dahulu.');
         }
 
+        if (request()->filled('cek_aulaa')) {
+            $trxCek = Transaksi::where('id', (int) request()->query('cek_aulaa'))
+                ->where('pelanggan_id', $id)
+                ->first();
+            if ($trxCek && $trxCek->aulaa_payment_id && $trxCek->status_pembayaran !== 'Lunas') {
+                try {
+                    AulaaWebhookController::syncAulaaStatus($trxCek);
+                } catch (\Throwable $e) {
+                    // Abaikan error jaringan sementara agar halaman lacak tetap tampil
+                }
+            }
+        }
+
         $p = Pelanggan::with(['transaksi.produk'])->findOrFail($id);
 
         // Format history
@@ -60,7 +75,7 @@ class CekPesananController extends Controller
             if ($t->status == 'Pesanan Dibuat') { 
                 $progress = 30; $step = 1; 
                 $msg = "Pesanan sedang dalam antrean potong kain.";
-            } elseif ($t->status == 'Sedang Dalam Pengerjaan') { 
+            } elseif ($t->status == 'Diproses' || $t->status == 'Sedang Dalam Pengerjaan') { 
                 $progress = 70; $step = 2; 
                 $msg = "Tim penjahit sedang mengerjakan pesanan Anda.";
             } elseif (in_array($t->status, ['Pesanan Selesai', 'Selesai'])) { 
@@ -68,20 +83,31 @@ class CekPesananController extends Controller
                 $msg = "Pesanan siap dijemput di outlet Rima Konveksi.";
             }
 
+            $hasPrice = $t->total_harga && $t->total_harga > 0;
+
             return (object) [
                 'id' => $t->id,
-                'produk' => $t->produk->nama_produk,
+                'produk' => $t->produk->nama_produk ?? '-',
                 'jumlah' => $t->jumlah,
                 'status' => $t->status,
                 'progress' => $progress,
                 'step' => $step,
                 'msg' => $msg,
                 'tanggal' => $t->created_at->format('d M Y'),
-                'total_harga' => in_array($t->status, ['Pesanan Selesai', 'Selesai']) 
-                    ? 'Rp ' . number_format($t->total_harga, 0, ',', '.') 
-                    : 'Menunggu Selesai'
+                'total_harga_raw' => (float) ($t->total_harga ?? 0),
+                'total_harga' => $hasPrice
+                    ? 'Rp ' . number_format($t->total_harga, 0, ',', '.')
+                    : 'Menunggu Konfirmasi Admin',
+                'metode_pembayaran' => $t->metode_pembayaran,
+                'status_pembayaran' => $t->status_pembayaran ?? 'Belum Bayar',
+                'bukti_pembayaran' => $t->bukti_pembayaran,
+                'catatan_pembayaran' => $t->catatan_pembayaran,
             ];
         });
+
+        $qrisPath = Transaksi::qrisPath();
+        $qrisUrl = $qrisPath ? asset('storage/' . $qrisPath) : asset('images/qris-default.svg');
+        $aulaaEnabled = filled(config('services.aulaa.api_key'));
 
         // Ukuran
         $ukuran = [];
@@ -109,6 +135,69 @@ class CekPesananController extends Controller
             }
         }
 
-        return view('detail-pesanan', compact('p', 'history', 'ukuran'));
+        return view('detail-pesanan', compact('p', 'history', 'ukuran', 'qrisUrl', 'aulaaEnabled'));
+    }
+
+    public function bayarAulaa(Request $request, $pelangganId, $transaksiId)
+    {
+        if (! session("verified_customer_{$pelangganId}")) {
+            return redirect()->route('cek-pesanan')->with('error', 'Silakan verifikasi nomor HP Anda terlebih dahulu.');
+        }
+
+        $transaksi = Transaksi::where('id', $transaksiId)
+            ->where('pelanggan_id', $pelangganId)
+            ->firstOrFail();
+
+        try {
+            $result = AulaaWebhookController::createAulaaInvoice($transaksi, route('cek-pesanan.hasil', ['id' => $pelangganId, 'cek_aulaa' => $transaksi->id]));
+            return redirect()->away($result['payment_link']);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['qris' => $e->getMessage()]);
+        }
+    }
+
+    public function bayarQris(Request $request, $pelangganId, $transaksiId)
+    {
+        if (! session("verified_customer_{$pelangganId}")) {
+            return redirect()->route('cek-pesanan')->with('error', 'Silakan verifikasi nomor HP Anda terlebih dahulu.');
+        }
+
+        $transaksi = Transaksi::where('id', $transaksiId)
+            ->where('pelanggan_id', $pelangganId)
+            ->firstOrFail();
+
+        if (! $transaksi->total_harga || $transaksi->total_harga <= 0) {
+            return back()->withErrors(['qris' => 'Total harga belum ditetapkan oleh Admin.']);
+        }
+
+        if ($transaksi->status_pembayaran === 'Lunas') {
+            return back()->withErrors(['qris' => 'Pesanan ini sudah lunas.']);
+        }
+
+        $request->validate([
+            'bukti_pembayaran'   => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'catatan_pembayaran' => 'nullable|string|max:255',
+        ], [
+            'bukti_pembayaran.required' => 'Silakan unggah bukti transfer QRIS.',
+            'bukti_pembayaran.image'    => 'File bukti pembayaran harus berupa gambar.',
+            'bukti_pembayaran.max'      => 'Ukuran gambar maksimal 5 MB.',
+        ]);
+
+        if ($transaksi->bukti_pembayaran) {
+            Storage::disk('public')->delete($transaksi->bukti_pembayaran);
+        }
+
+        $path = $request->file('bukti_pembayaran')->store('pembayaran', 'public');
+
+        $transaksi->update([
+            'metode_pembayaran'  => 'QRIS',
+            'status_pembayaran'  => 'Menunggu Verifikasi',
+            'bukti_pembayaran'   => $path,
+            'waktu_bayar'        => now(),
+            'catatan_pembayaran' => $request->catatan_pembayaran,
+        ]);
+
+        return redirect()->route('cek-pesanan.hasil', $pelangganId)
+            ->with('success', "Bukti pembayaran QRIS untuk transaksi #{$transaksi->id} berhasil dikirim. Menunggu verifikasi Admin.");
     }
 }

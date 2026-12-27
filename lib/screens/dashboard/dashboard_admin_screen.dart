@@ -171,16 +171,20 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                         const Color(0xFF10B981),
                       ),
                       _summaryCard(
-                        'Katalog Produk',
-                        '${_dashData?['total_produk'] ?? 0}',
-                        Icons.inventory_2_rounded,
-                        const Color(0xFF8B5CF6),
+                        'Verifikasi QRIS',
+                        '${_dashData?['menunggu_verifikasi_qris'] ?? 0}',
+                        Icons.qr_code_2_rounded,
+                        const Color(0xFFF59E0B),
+                        subtitle: 'Menunggu cek admin',
+                        onTap: () => Navigator.pushNamed(context, '/transaksi').then((_) => _load()),
                       ),
                       _summaryCard(
-                        'Model Pakaian',
-                        '${_dashData?['total_katalog'] ?? 0}',
-                        Icons.auto_fix_high_rounded,
-                        const Color(0xFFF97316),
+                        'Tugas Karyawan',
+                        '${_dashData?['tugas_aktif'] ?? 0}',
+                        Icons.assignment_ind_rounded,
+                        const Color(0xFF6366F1),
+                        subtitle: 'Produksi aktif',
+                        onTap: () => Navigator.pushNamed(context, '/penugasan').then((_) => _load()),
                       ),
                     ],
                   ),
@@ -270,50 +274,54 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     );
   }
 
-  Widget _summaryCard(String title, String value, IconData icon, Color color, {String? subtitle}) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(10),
+  Widget _summaryCard(String title, String value, IconData icon, Color color, {String? subtitle, VoidCallback? onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 20),
             ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const Spacer(),
-          Text(
-            value,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF1E293B),
-            ),
-          ),
-          Text(
-            title,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: const Color(0xFF64748B),
-            ),
-          ),
-          if (subtitle != null) ...[
-            const SizedBox(height: 4),
+            const Spacer(),
             Text(
-              subtitle,
-              style: const TextStyle(fontSize: 9, color: Color(0xFF10B981), fontWeight: FontWeight.bold),
+              value,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF1E293B),
+              ),
             ),
-          ]
-        ],
+            Text(
+              title,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF64748B),
+              ),
+            ),
+            if (subtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 9, color: color, fontWeight: FontWeight.bold),
+              ),
+            ]
+          ],
+        ),
       ),
     );
   }
@@ -377,6 +385,8 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                 _drawerItem(context, Icons.people_rounded, 'Manajemen Pelanggan', '/pelanggan'),
                 _drawerItem(context, Icons.inventory_2_rounded, 'Stok Produk & Bahan', '/produk'),
                 _drawerItem(context, Icons.receipt_rounded, 'Riwayat Transaksi', '/transaksi'),
+                _drawerItem(context, Icons.assignment_ind_rounded, 'Penugasan Karyawan', '/penugasan'),
+                _drawerItem(context, Icons.event_note_rounded, 'Jadwal Appointment', '/appointment'),
                 _drawerItem(context, Icons.picture_as_pdf_rounded, 'Laporan Transaksi', '/laporan'),
                 _drawerItem(context, Icons.auto_fix_high_rounded, 'Katalog Model', '/katalog'),
                 const Padding(

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:path_provider/path_provider.dart';
 import '../constants/api_constants.dart';
 import '../models/transaksi_model.dart';
@@ -18,17 +20,27 @@ class TransaksiService {
     };
   }
 
-  Future<Map<String, dynamic>> getPaginated({int page = 1, dynamic status, String? search}) async {
+  Future<Map<String, dynamic>> getPaginated({
+    int page = 1,
+    dynamic status,
+    String? statusPembayaran,
+    String? search,
+  }) async {
     String url = '${ApiConstants.transaksi}?page=$page';
     if (status != null) {
       if (status is List) {
-        for (var s in status) { url += '&status[]=$s'; }
+        for (var s in status) {
+          url += '&status[]=$s';
+        }
       } else {
         url += '&status=$status';
       }
     }
+    if (statusPembayaran != null && statusPembayaran.isNotEmpty) {
+      url += '&status_pembayaran=$statusPembayaran';
+    }
     if (search != null && search.isNotEmpty) url += '&search=$search';
-    
+
     final response = await http.get(
       Uri.parse(Uri.encodeFull(url)),
       headers: await _headers(),
@@ -72,6 +84,58 @@ class TransaksiService {
     throw Exception(jsonDecode(response.body)['message'] ?? 'Gagal update transaksi');
   }
 
+  Future<TransaksiModel> verifikasiPembayaran(
+    int id, {
+    required String statusPembayaran,
+    String? metodePembayaran,
+    String? catatanPembayaran,
+  }) async {
+    final response = await http.put(
+      Uri.parse('${ApiConstants.transaksi}/$id/verifikasi-pembayaran'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'status_pembayaran': statusPembayaran,
+        if (metodePembayaran != null) 'metode_pembayaran': metodePembayaran,
+        if (catatanPembayaran != null) 'catatan_pembayaran': catatanPembayaran,
+      }),
+    );
+    if (response.statusCode == 200) {
+      return TransaksiModel.fromJson(jsonDecode(response.body)['data']);
+    }
+    throw Exception(jsonDecode(response.body)['message'] ?? 'Gagal verifikasi pembayaran');
+  }
+
+  Future<Map<String, dynamic>> getQris() async {
+    final response = await http.get(Uri.parse(ApiConstants.qris), headers: await _headers());
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    }
+    throw Exception('Gagal mengambil gambar QRIS');
+  }
+
+  Future<Map<String, dynamic>> uploadQris(Uint8List bytes, String filename) async {
+    final token = await _auth.getToken();
+    final request = http.MultipartRequest('POST', Uri.parse(ApiConstants.qris));
+    request.headers['Authorization'] = 'Bearer $token';
+    request.headers['Accept'] = 'application/json';
+
+    final ext = filename.split('.').last.toLowerCase();
+    final subtype = ext == 'png' ? 'png' : (ext == 'webp' ? 'webp' : 'jpeg');
+    request.files.add(http.MultipartFile.fromBytes(
+      'qris',
+      bytes,
+      filename: filename,
+      contentType: MediaType('image', subtype),
+    ));
+
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    }
+    throw Exception(jsonDecode(response.body)['message'] ?? 'Gagal mengunggah gambar QRIS');
+  }
+
   Future<void> delete(int id) async {
     final response = await http.delete(Uri.parse('${ApiConstants.transaksi}/$id'), headers: await _headers());
     if (response.statusCode != 200) throw Exception('Gagal menghapus transaksi');
@@ -86,7 +150,7 @@ class TransaksiService {
   Future<String?> downloadLaporanPdf(int bulan, int tahun) async {
     final url = '${ApiConstants.transaksi}/export-pdf?bulan=$bulan&tahun=$tahun';
     final response = await http.get(Uri.parse(url), headers: await _headers());
-    
+
     if (response.statusCode == 200) {
       final bytes = response.bodyBytes;
       Directory? dir;
@@ -96,7 +160,7 @@ class TransaksiService {
       } else {
         dir = await getApplicationDocumentsDirectory();
       }
-      
+
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final file = File('${dir.path}/Laporan_Transaksi_$bulan\_${tahun}_$timestamp.pdf');
       await file.writeAsBytes(bytes);

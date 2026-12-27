@@ -23,9 +23,20 @@ class _LoginScreenState extends State<LoginScreen> {
       final auth = AuthService();
       final res = await auth.login(_emailCtrl.text.trim(), _passCtrl.text);
       if (res['token'] != null) {
-        await auth.saveSession(res['token'], res['user']['role'], res['user']['nama'], res['user']['id']);
-        if (!mounted) return;
         final role = res['user']['role'];
+        if (role == 'klien') {
+          await auth.logout();
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Aplikasi ini khusus Admin & Karyawan. Pelanggan silakan akses web rimakonveksi.duckdns.org'),
+              backgroundColor: Colors.orange,
+            ),
+          );
+          return;
+        }
+        await auth.saveSession(res['token'], role, res['user']['nama'], res['user']['id']);
+        if (!mounted) return;
         if (role == 'admin') {
           Navigator.pushReplacementNamed(context, '/dashboard-admin');
         } else {

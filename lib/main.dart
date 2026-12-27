@@ -6,6 +6,8 @@ import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
 import 'screens/dashboard/dashboard_admin_screen.dart';
 import 'screens/dashboard/dashboard_karyawan_screen.dart';
+import 'screens/appointment/appointment_screen.dart';
+import 'screens/penugasan/penugasan_screen.dart';
 import 'screens/pelanggan/pelanggan_screen.dart';
 import 'screens/pelanggan/pelanggan_form_screen.dart';
 import 'screens/pelanggan/pelanggan_detail_screen.dart';
@@ -85,6 +87,8 @@ class RimaKonveksiApp extends StatelessWidget {
         '/register': (ctx) => const RegisterScreen(),
         '/dashboard-admin': (ctx) => const DashboardAdminScreen(),
         '/dashboard-karyawan': (ctx) => const DashboardKaryawanScreen(),
+        '/appointment': (ctx) => const AppointmentScreen(),
+        '/penugasan': (ctx) => const PenugasanScreen(),
         '/pelanggan': (ctx) => const PelangganScreen(),
         '/pelanggan-form': (ctx) => const PelangganFormScreen(),
         '/pelanggan-detail': (ctx) => const PelangganDetailScreen(),

@@ -16,7 +16,7 @@ class AuthController extends Controller
             'nama'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|string|min:6|confirmed',
-            'role'     => 'in:admin,karyawan',
+            'role'     => 'in:admin,karyawan,klien',
         ]);
 
         $user = User::create([

@@ -25,8 +25,12 @@ class _SplashScreenState extends State<SplashScreen> {
       final role = await auth.getRole();
       if (role == 'admin') {
         Navigator.pushReplacementNamed(context, '/dashboard-admin');
-      } else {
+      } else if (role == 'karyawan') {
         Navigator.pushReplacementNamed(context, '/dashboard-karyawan');
+      } else {
+        await auth.logout();
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(context, '/login');
       }
     } else {
       Navigator.pushReplacementNamed(context, '/login');

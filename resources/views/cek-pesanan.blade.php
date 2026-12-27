@@ -65,9 +65,15 @@
             <div style="background: var(--brand); color: white; border-radius: 8px; padding: 4px;"><i data-lucide="scissors" style="width: 18px; height: 18px;"></i></div>
             <span style="font-weight: 800; color: var(--brand); font-size: 1.25rem; tracking: -0.5px;">RIMA KONVEKSI</span>
         </a>
-        <div style="display: flex; gap: 1.5rem;">
+        <div style="display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap;">
             <a href="{{ route('cek-pesanan') }}" style="text-decoration: none; color: var(--brand); font-weight: 700; font-size: 0.9rem;">Lacak Pesanan</a>
             <a href="{{ route('katalog.index') }}" style="text-decoration: none; color: var(--secondary); font-weight: 600; font-size: 0.9rem;">Katalog Model</a>
+            <a href="{{ route('download-aplikasi.index') }}" style="text-decoration: none; color: var(--secondary); font-weight: 600; font-size: 0.9rem;">Download Aplikasi</a>
+            @if(auth()->check() && auth()->user()->role === 'klien')
+                <a href="{{ route('pemesanan.index') }}" style="text-decoration: none; background: var(--brand); color: white; padding: 0.5rem 1rem; border-radius: 12px; font-weight: 700; font-size: 0.85rem;">Pemesanan Saya</a>
+            @else
+                <a href="{{ route('login') }}" style="text-decoration: none; background: var(--brand); color: white; padding: 0.5rem 1rem; border-radius: 12px; font-weight: 700; font-size: 0.85rem;">Masuk Pelanggan</a>
+            @endif
         </div>
     </nav>
 
